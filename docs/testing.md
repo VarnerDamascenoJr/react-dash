@@ -214,6 +214,9 @@ npm run test:e2e
 The install script downloads the Chromium version managed by the installed
 Playwright package, covering both configured device profiles. Rerun it after
 a Playwright version update; do not pin a personal browser-cache executable.
+The installed Playwright version does not directly support Ubuntu 20.04; use a
+supported OS or container for a reproducible setup. A clean Ubuntu 24.04
+container run is recorded under CFX6 in the [active backlog](analytics-dashboard-backlog.md#cfx6---verify-clean-playwright-setup-verified).
 
 If a separate browser storage location is needed, set `PLAYWRIGHT_BROWSERS_PATH`
 consistently for both installation and test execution, for example:
