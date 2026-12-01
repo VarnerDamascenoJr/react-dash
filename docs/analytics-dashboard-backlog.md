@@ -43,15 +43,17 @@ from the deterministic browser test suite.
   a clean supported browser setup, which remains CFX6.
 - Original details: [CFX5](archive/analytics-dashboard-history.md#cfx5---automatizar-evidencias-visuais-da-api-local).
 
-### CFX6 - Verify Clean Playwright Setup
+### CFX6 - Verify Clean Playwright Setup (verified)
 
-- Existing setup: `test:e2e:install` installs the managed Chromium version;
-  [testing](testing.md#browser-setup) documents clean setup, optional browser
-  storage location and Vite server reuse.
-- Remaining verification: reproduce install and E2E execution in a clean
-  environment; do not infer that from an existing browser cache.
-- Completion evidence: a successful clean-machine run without a hardcoded
-  browser executable. A doctor script is optional, not an existing command.
+- On 2026-12-01, a fresh checkout in a Playwright 1.63 Ubuntu 24.04 container
+  ran `npm ci`, `npm run test:e2e:install` and `npm run test:e2e` with a new,
+  empty browser cache and no hardcoded browser executable. The suite passed
+  30 tests; the two real Sales API cases skipped without credentials.
+- The container supplied browser system dependencies; it was not a bare OS
+  installation. The [CI run for PR #41](https://github.com/VarnerDamascenoJr/react-dash/actions/runs/46756582080)
+  also passed after installing Chromium and its system dependencies.
+- Ubuntu 20.04 on the host was not directly supported by the installed
+  Playwright version. See [browser setup](testing.md#browser-setup).
 - Original details: [CFX6](archive/analytics-dashboard-history.md#cfx6---tornar-playwright-local-reprodutivel).
 
 ### CFX7 - Reduce Chart Test Warnings
