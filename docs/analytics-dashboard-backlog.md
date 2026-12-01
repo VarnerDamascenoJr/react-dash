@@ -26,20 +26,21 @@ from the deterministic browser test suite.
 
 ## Frontend Follow-ups
 
-### CFX5 - Reproducible Live API Evidence
+### CFX5 - Reproducible Live API Evidence (verified)
 
-- Implemented: `npm run evidence:sales-api` captures desktop, event-table,
-  funnel, dark-theme and mobile views. It accepts the configured base URL,
-  event ID, API key and output directory, clears the key before screenshots,
-  and disables traces/videos for the integration and evidence specs.
-- Existing coverage: baseline browser tests intercept API responses and cover
-  the shared evidence loading helper, filters/header and key persistence.
-  The real Sales API test skips without `SALES_SUPPORT_API_KEY`; evidence
-  capture is excluded from the baseline suite by its `@evidence` tag.
-- Remaining verification: run the live-stack rehearsal and screenshot command
-  from the [demo checklist](demo-checklist.md) when the Sales stack is configured.
-  Confirm non-empty output and keep generated evidence outside tracked files.
-  Unit and intercepted browser tests alone do not certify that deployment.
+- On 2026-12-01, an isolated local Sales stack at backend commit `3c7e7dc`
+  generated 50 sales with no generator errors. The live export contained 470
+  events and used the `sales-analytics-export.v1` schema.
+- `npm run evidence:sales-api` passed against that stack. It produced five
+  non-empty dashboard screenshots, two chart PNGs, JSON and both CSV exports;
+  the test compared the JSON download to the API response. Evidence was kept
+  outside tracked files.
+- `npm run test:e2e` also passed all 32 tests with the local API enabled,
+  including live API checks on desktop and mobile profiles.
+- The host was Ubuntu 20.04, which the installed Playwright version does not
+  support directly. The run used its managed Chromium with
+  `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64`; this does not establish
+  a clean supported browser setup, which remains CFX6.
 - Original details: [CFX5](archive/analytics-dashboard-history.md#cfx5---automatizar-evidencias-visuais-da-api-local).
 
 ### CFX6 - Verify Clean Playwright Setup
