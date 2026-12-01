@@ -56,14 +56,13 @@ from the deterministic browser test suite.
   Playwright version. See [browser setup](testing.md#browser-setup).
 - Original details: [CFX6](archive/analytics-dashboard-history.md#cfx6---tornar-playwright-local-reprodutivel).
 
-### CFX7 - Reduce Chart Test Warnings
+### CFX7 - Reduce Chart Test Warnings (verified)
 
-- Recheck the Recharts/JSDOM warnings described in
-  [testing](testing.md#known-warnings) before making changes.
-- If still reproducible, provide stable dimensions or focused chart mocks
-  while retaining real-browser chart coverage. Do not hide unrelated warnings.
-- Completion evidence: unit tests without repetitive dimension warnings and
-  passing browser chart checks.
+- On 2026-12-01, all 82 unit tests passed without Recharts dimension warnings.
+  The existing App tests mock the two responsive chart components because
+  JSDOM does not calculate their dimensions.
+- The existing browser test for chart exports passed on desktop and mobile,
+  checking both generated PNG files. The browser tests use the real charts.
 - Original details: [CFX7](archive/analytics-dashboard-history.md#cfx7---reduzir-ruido-de-recharts-nos-testes-unitarios).
 
 ### CFX8 - Show Recent Events First
