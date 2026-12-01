@@ -258,8 +258,6 @@ npx playwright test tests/e2e/analytics-dashboard.spec.ts
 
 ## Known Warnings
 
-- `App.test.tsx` can produce a Recharts warning in JSDOM because chart
-  container width and height resolve to 0 in the artificial DOM.
 - `npm run build` can warn about large chunks because MUI, MUI Data Grid and
   Recharts are bundled into the app.
 
