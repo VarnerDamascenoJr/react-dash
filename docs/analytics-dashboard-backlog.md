@@ -7,9 +7,8 @@ belong in [domain](domain.md), implementation structure in
 
 The [historical planning snapshot](archive/analytics-dashboard-history.md)
 preserves RD0-RD5, the original CFX1-CFX9 reports and their acceptance criteria.
-It is not a current task-status authority. Backend findings below need evidence
-from `sales-event-project`; this documentation refactor does not certify their
-resolution or authorize changes in that repository.
+It is not a current task-status authority. The verification results below
+identify the backend revision and scope of the checks performed.
 
 ## Current Baseline
 
@@ -21,10 +20,10 @@ exports, fallback, auth, language and theme behavior.
 
 The original RD0-RD5 plan is retained for context. Its old statements that the
 API UI is unwired or that translations are only a text dictionary should not
-be used to infer current work. A fresh real-stack rehearsal remains separate
-from the deterministic browser test suite.
+be used to infer current work. Real-stack rehearsals remain separate from the
+deterministic browser test suite.
 
-## Frontend Follow-ups
+## Verified Frontend Follow-ups
 
 ### CFX5 - Reproducible Live API Evidence (verified)
 
@@ -39,8 +38,8 @@ from the deterministic browser test suite.
   including live API checks on desktop and mobile profiles.
 - The host was Ubuntu 20.04, which the installed Playwright version does not
   support directly. The run used its managed Chromium with
-  `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64`; this does not establish
-  a clean supported browser setup, which remains CFX6.
+  `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu22.04-x64`. Clean browser setup was
+  verified separately under CFX6.
 - Original details: [CFX5](archive/analytics-dashboard-history.md#cfx5---automatizar-evidencias-visuais-da-api-local).
 
 ### CFX6 - Verify Clean Playwright Setup (verified)
@@ -78,17 +77,29 @@ from the deterministic browser test suite.
 
 ## Cross-repository Verification
 
-These are rehearsal findings and partially documented follow-ups, not claims
-that the backend defects remain present. Verify them in their owning repository
-before assigning implementation work.
+The following checks were verified on 2026-12-03 against
+`sales-event-project` main at `3c7e7dc`. They were already implemented before
+these verification runs.
 
-| ID | Owner | Evidence needed to close |
+| ID | Owner | Verification result |
 | --- | --- | --- |
-| CFX1 | `sales-event-project` | Large analytics exports serialize finite numbers and do not fail with NaN/Inf. |
-| CFX2 | `sales-event-project` | JSON encoding failures return an error response rather than an empty `200`. |
-| CFX3 | Both repositories | Documented development key and roles agree with the actual local seed. React docs currently use the same seeded example. |
-| CFX4 | `sales-event-project` | The documented `generate-analytics-demo-data.sh` produces the required demo events reproducibly. |
-| CFX9 | Both repositories | The documented inventory reset is explicit, limited to known demo data and repeatable without manual SQL. |
+| CFX1 | `sales-event-project` | Verified: extreme-demand serialization and live export; details below. |
+| CFX2 | `sales-event-project` | Verified: route tests return a JSON `500` for an unencodable document and check safe logging; dashboard unit and desktop/mobile browser tests cover an empty `200` fallback. |
+| CFX3 | Both repositories | Verified: documentation uses `dev-support-key`; the isolated-stack smoke returned `200` for that seeded key and `401` for an invalid key. |
+| CFX4 | `sales-event-project` | Verified: generator unit tests passed; an isolated run created 50 sales without errors and yielded 470 analytics events. The binary was compiled in a container and the launcher was tested separately. |
+| CFX9 | Both repositories | Verified: a disposable Postgres integration test covered repeatable reset, unrelated inventory, atomic failure and isolation of issued tickets by run. |
+
+CFX1 verification used `sales-event-project` main at `3c7e7dc`. Its focused
+analytics tests passed for extreme demand, non-finite probability inputs and
+serialization of complete documents with extreme demand or sufficient stock.
+In an isolated stack, a 50-sale dataset produced 470 events; the API and CLI
+both returned valid `sales-analytics-export.v1` JSON with `limit=10000`, and a
+desktop browser loaded the same API limit successfully. The limit was 10,000;
+the generated dataset itself contained 470 events, not 10,000.
+
+All CFX1-CFX9 follow-ups listed here have been verified; no implementation
+task remains in this list. The CFX2 browser check used the Ubuntu 22.04
+Playwright compatibility override on the Ubuntu 20.04 host.
 
 Original reports:
 [CFX1](archive/analytics-dashboard-history.md#cfx1---corrigir-nan-no-export-analitico-grande-do-sales),
