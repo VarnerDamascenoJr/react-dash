@@ -65,13 +65,15 @@ from the deterministic browser test suite.
   checking both generated PNG files. The browser tests use the real charts.
 - Original details: [CFX7](archive/analytics-dashboard-history.md#cfx7---reduzir-ruido-de-recharts-nos-testes-unitarios).
 
-### CFX8 - Show Recent Events First
+### CFX8 - Show Recent Events First (verified)
 
-- Verify the table's current initial order before changing it.
-- Set a deliberate newest-first visual order, preserve manual column sorting,
-  and keep raw JSON/CSV order independent unless a contract change is intended.
-- Completion evidence: focused component/transformer and browser assertions
-  for initial order, plus explicit export-order expectations.
+- On 2026-12-03, the existing table was confirmed to start with the most
+  recent events first, with timestamps compared as instants across offsets.
+- The transformer tests passed and confirm that event rows and CSV rows retain
+  the source order. Browser tests passed on desktop and mobile, checking the
+  initial order, manual ascending sorting, and original JSON and CSV order.
+- The browser run used the Ubuntu 22.04 compatibility override on an Ubuntu
+  20.04 host; see [browser setup](testing.md#browser-setup).
 - Original details: [CFX8](archive/analytics-dashboard-history.md#cfx8---mostrar-dados-mais-recentes-na-tabela-analitica-por-padrao).
 
 ## Cross-repository Verification
