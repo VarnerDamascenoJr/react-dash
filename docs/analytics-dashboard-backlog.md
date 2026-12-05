@@ -26,6 +26,21 @@ from the deterministic browser test suite.
 
 ## Frontend Follow-ups
 
+### CFX10 - Investigate intermittent desktop login timeout
+
+- Observation: on 2026-11-23, the desktop Chromium logout test timed out after
+  30 seconds waiting for the login button during the baseline E2E run, while
+  the backend was being built and tested concurrently. The mobile version
+  passed. The baseline run ended with 29 passed, one failed and two skipped.
+  A subsequent isolated retry passed on both desktop and mobile; the cause
+  of the first timeout has not been established.
+- Investigate whether resource pressure or application startup causes the
+  delay; preserve the login and logout assertions when correcting any issue.
+- Completion evidence: repeated desktop and mobile E2E runs under a documented
+  environment, with the login/logout flow passing and any root cause recorded.
+- Local evidence: `../evidence/overall-e2e-2026-11-23/react-e2e-fixture.log`
+  from the project directory. This is a local artifact, not a versioned file.
+
 ### CFX5 - Reproducible Live API Evidence (verified)
 
 - On 2026-12-01, an isolated local Sales stack at backend commit `3c7e7dc`
