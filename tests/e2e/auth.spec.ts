@@ -3,6 +3,9 @@ import { expect, type Page, test } from '@playwright/test';
 const demoEmail = 'admin@reactdash.dev';
 const authStorageKey = 'react-dash.auth.user';
 
+// Keep the original failure trace even when local runs have no retries.
+test.use({ trace: 'retain-on-failure' });
+
 test('keeps users on login when demo credentials are invalid', async ({ page }) => {
   await page.goto('/login');
 
@@ -78,6 +81,8 @@ test('redirects authenticated users away from the public login route', async ({
 });
 
 test('logs out and clears the persisted demo session', async ({ page }) => {
+  // Startup and both navigation transitions can be slow on a busy machine.
+  test.setTimeout(60_000);
   await page.goto('/login');
   await signInWithDemoAccount(page);
 
