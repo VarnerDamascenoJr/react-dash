@@ -201,6 +201,25 @@ Portuguese labels and clears the API key before taking screenshots. The API
 integration and evidence specs disable traces and videos, which could otherwise
 retain credentials. PNG output under `evidence/` is ignored by Git.
 
+### Portfolio sales checks
+
+[portfolio.spec.ts](../tests/e2e/portfolio.spec.ts) runs against a disposable
+Sales API database. Select an event with one completed sale worth R$ 200,00,
+two issued tickets and one check-in. Set `PORTFOLIO_SALE_ID` to that sale's
+UUID and `SALES_EVENT_ID` to the event UUID if different from the default.
+Supply `SALES_SUPPORT_API_KEY` and `SALES_CHECK_IN_API_KEY` through the test
+process environment. The second key must have the check-in role so the export
+returns HTTP 403.
+
+```bash
+npm run test:e2e -- tests/e2e/portfolio.spec.ts
+```
+
+The spec skips when the sale ID or support key is absent. It checks both
+browser profiles, including the empty event state, KPIs, JSON and CSV
+downloads, and recovery after the denied request. It disables traces,
+video and screenshots to keep keys out of browser artifacts.
+
 ## Browser Setup
 
 From the repository root on a fresh machine:
