@@ -74,9 +74,7 @@ instead of maintaining separate command lists.
   task before handing off.
 - React expert skills live in
   [docs/agentic/react-expert-skills.md](docs/agentic/react-expert-skills.md).
-- Graphify development flow lives in
-  [docs/agentic/graphify-development.md](docs/agentic/graphify-development.md).
-- External documentation retrieval lives in
-  [docs/agentic/external-docs-rag.md](docs/agentic/external-docs-rag.md).
+- See the [Graphify workflow](docs/agentic/README.md#graphify) and
+  [external documentation retrieval](docs/agentic/README.md#external-documentation).
 - Use Graphify before broad refactors or contract-impact analysis, but verify
   conclusions in source before editing.
