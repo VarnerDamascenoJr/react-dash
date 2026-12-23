@@ -1,42 +1,21 @@
 # Documentation
 
-Choose documents by the question you need to answer:
-
-| Question | Document |
+| Task | Guide |
 | --- | --- |
-| How do I install and run the app? | [Project README](../README.md) |
-| How is the application organized? | [Architecture and module map](architecture.md) |
-| What do the analytics concepts mean? | [Domain](domain.md) |
-| How do login, data loading and exports work? | [Flows](flows.md) |
-| How do API integration and browser persistence work? | [Integrations and storage](integrations.md) |
-| Where do shared code and TypeScript types belong? | [Coding conventions](coding-conventions.md) |
-| How are translations maintained? | [Localization](localization.md) |
-| Which checks must run? | [Testing and validation policy](testing.md) |
-| How do I diagnose common problems? | [Troubleshooting](troubleshooting.md) |
-| How do I prepare a demo? | [Demo checklist](demo-checklist.md) |
-| What work remains? | [Active backlog](analytics-dashboard-backlog.md) |
-| How should an AI assistant work here? | [Agent workflows](agentic/README.md) |
-| Why were earlier changes planned? | [Historical planning snapshot](archive/analytics-dashboard-history.md) |
+| Run the sample, connect Sales or troubleshoot login and API errors | [Project README](../README.md) |
+| Trace a request or check a KPI | [Architecture](architecture.md) · [Metric definitions](architecture.md#metrics-and-charts) · [Downloads](architecture.md#downloads) |
+| Change the UI | [Coding conventions](architecture.md#coding-conventions) · [Localization](architecture.md#localization) |
+| Validate a change or record a demo | [Validation policy](testing.md#validation-policy) · [Browser setup](testing.md#browser-setup) · [Live Sales tests](testing.md#live-sales-tests) |
+| Plan work or review past decisions | [Backlog and verification](analytics-dashboard-backlog.md) · [Historical plan](archive/analytics-dashboard-history.md) |
+| Work with an assistant | [Agent workflows](agentic/README.md) · [React guidance](agentic/react-expert-skills.md) |
 
-## Maintenance
+## Maintaining these guides
 
-Keep each rule in its owning document and link to it from callers. In
-particular, validation requirements belong in [testing.md](testing.md), coding
-rules in [coding-conventions.md](coding-conventions.md), and React expert
-behavior in [agentic/react-expert-skills.md](agentic/react-expert-skills.md).
+Keep each rule in one guide and link to its heading. Use relative inline links
+without editor line numbers. Preserve dated history in `archive/` and keep
+generated graphs and library caches outside the repository.
 
-Use Markdown links relative to the file containing them. From this directory,
-source links start with `../src/`; from `agentic/` or `archive/`, they start with
-`../../src/`. Do not embed a developer's checkout path or editor-specific line
-suffix in a link.
-
-Run `npm run check:docs` after editing or moving documents or linked source
-files. It checks inline Markdown links and Markdown heading fragments in the
-project README, `AGENTS.md`, this directory and `.agents/skills/`, including
-untracked local documents. It skips external URLs and fenced/inline code
-examples; it does not fetch websites or validate reference-style or HTML links.
-
-Keep active product facts aligned with source. Preserve historical records in
-`archive/`, clearly marked as historical; they do not define current behavior
-or validation requirements. Generated graphs and fetched library docs stay
-outside the repository.
+`npm run check:docs` checks local inline links and heading fragments in the
+root README, `AGENTS.md`, `docs/` and `.agents/skills/`, including untracked
+Markdown. Check renamed paths in code and plain text separately. The checker
+skips external URLs, code examples, HTML and reference-style links.
