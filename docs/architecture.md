@@ -1,258 +1,195 @@
-# Architecture
+# Dashboard architecture
 
-## Identification
+[Home](../src/pages/home/Home.tsx) reads one active Sales document, memoizes
+[transformations](../src/analytics/transformers.ts) and passes prepared rows,
+metrics and callbacks to [dashboard sections](../src/pages/home/components/).
+The [analytics module](../src/analytics/index.ts) owns the contract, API client,
+sample, calculations and export rules. Sales owns the backend and database.
 
-### Confirmed facts
+```mermaid
+flowchart LR
+    Open[Open dashboard] --> Sample[Local fixture]
+    Load[Load API] --> Sales{Sales response}
+    Sales -->|Request or format error| Sample
+    Sales -->|Valid, including empty| Active[Active document]
+    Sample --> Active
+    Active --> Views[KPIs, charts and grid]
+    Active --> Files[JSON and CSV]
+    Views -->|Chart SVG| PNG[PNG]
+```
 
-- Language: TypeScript for application source.
-- Runtime: browser runtime for the app; Node.js runtime for build and test tooling.
-- Framework/library: React 18.
-- Router: `react-router-dom`.
-- Build tool: Vite.
-- Test runner: Vitest.
-- Styling: Sass plus component/page SCSS files.
-- Component libraries: MUI, MUI Data Grid, Recharts, `react-circular-progressbar`.
-- Package manager in use: npm, confirmed by [package-lock.json](../package-lock.json).
-- Application type: client-side SPA dashboard.
+The UI uses MUI 5, Data Grid 6, Recharts and Sass. Vite builds the static app.
+The repository defines [CI](testing.md#continuous-integration) and leaves
+production hosting and API routing to the deployment.
 
-### Confirmed configuration sources
+## Routes and login
 
-- [package.json](../package.json)
-- [tsconfig.json](../tsconfig.json)
-- [vite.config.js](../vite.config.js)
-- [src/main.tsx](../src/main.tsx)
-- [src/App.tsx](../src/App.tsx)
+[main.tsx](../src/main.tsx) wraps [App](../src/App.tsx) in the auth and theme
+providers. App initializes translations and mounts BrowserRouter.
+[AppRoutes](../src/routes/AppRoutes.tsx) defines two screens.
 
-## Architectural Style
+- `/` renders Home inside [DashboardLayout](../src/components/layout/DashboardLayout.tsx).
+  The sidebar links to [sections](../src/pages/home/sections.ts) on this page.
+  Unknown paths redirect to `/` once signed in.
+- `/login` redirects signed-in users to `/`. For signed-out visitors, the
+  [route guard](../src/components/auth/ProtectedRoute.tsx) saves the requested
+  location. [getLoginRedirect](../src/pages/login/loginRedirect.ts) restores
+  the path, query and fragment after login. Invalid paths, external destinations
+  and login loops fall back to `/`.
 
-### Confirmed
+[useLoginForm](../src/pages/login/hooks/useLoginForm.ts) checks native form
+validity and locks edits and duplicate submissions while pending.
+[AuthContext](../src/context/authContext.tsx) trims both inputs, lowercases
+the email and compares them with the [demo settings](../src/config/auth.ts)
+after 400 ms. The form distinguishes invalid credentials from other failures
+and clears feedback on edit. The profile role is for display. Sales checks
+API permissions separately.
 
-- The repository follows a route/page/component organization typical of small and medium React SPAs.
-- There is no evidence of server-side rendering.
-- There is no evidence of backend-for-frontend logic inside the repository.
-- State management is intentionally lightweight:
-  - `AuthContext` for authentication session
-  - `DarkModeContext` for theme state
-- Page components orchestrate reusable presentational components, local analytics
-  fixtures and the optional Sales analytics API client.
+## State and storage
 
-### Inference
+| Lifetime | Data | Behavior |
+| --- | --- | --- |
+| `react-dash.auth.user` | Name, email, avatar and role | Direct `localStorage` access. Malformed JSON can interrupt startup. Blocked storage can also break login or logout. Signing out removes the entry. |
+| `react-dash.analytics.settings` | Base URL, event UUID, start, end and limit | [Settings](../src/config/salesApi.ts) persist on edit. On restore, valid limits round down to integers and invalid limits default to 2,000. |
+| `react-dash.language` | Language code | [Preferences](../src/i18n/preferences.ts) recognize `en` and `en-US` as English. Other values resolve to Portuguese. |
+| Home state | API key, active document, loading state and feedback | Cleared on unmount. The key stays in memory across requests until edited or cleared. |
+| Theme provider | Light or dark | Sidebar sets `LIGHT` or `DARK`. Navbar dispatches `TOGGLE`. [Dark styles](../src/style/dark.scss) use `.app.dark`. Reload resets the theme. |
 
-- The dominant style is “component-driven frontend with route-level composition,” not a formally layered architecture such as Clean or Hexagonal.
-- The codebase is small enough that boundaries are conceptual rather than enforced by modules or packages.
+Settings and language use [storage helpers](../src/utils/storage.ts).
+Unavailable or malformed reads return `null` and failed writes return `false`.
+Callers validate input, choose defaults and select fields to persist.
+If sections become separate routes, decide where to keep the active document
+before moving them. Leaving Home currently discards its state.
 
-## Entrypoints And Flow
+## Loading data
 
-### Bootstrapping
+1. [useSalesAnalytics](../src/pages/home/hooks/useSalesAnalytics.ts) restores
+   settings and opens the [sample](../src/analytics/fixtures.ts). Editing
+   filters leaves the current results untouched until **Load API**.
+2. The [client](../src/analytics/api.ts) trims the base URL, strips trailing
+   slashes and calls `GET /analytics/export`. It omits blank `salesEventId`,
+   `start` and `end` values and sends `limit` when defined. Requests accept
+   JSON and include `X-API-Key` only for a nonblank key.
+3. The client checks for `schemaVersion` equal to `sales-analytics-export.v1`,
+   `events` and `windows` arrays, and truthy `summary` and `source`. Nested
+   fields still depend on the [Sales contract](../src/analytics/analytics.types.ts).
+4. Network errors, HTTP failures, empty bodies (even HTTP 200), invalid JSON
+   and failed contract checks replace any previous API result with the sample.
+   The header shows the source and a translated reason. A valid empty export
+   stays in API mode and shows zero counts.
 
-- [src/main.tsx](../src/main.tsx) mounts the React tree.
-- Providers are composed in this order:
-  1. `AuthContextProvider`
-  2. `DarkModeContextProvider`
-  3. `App`
+See [Sales setup and troubleshooting](../README.md#load-the-sales-api) for
+filter bounds, proxy configuration and role requirements.
 
-### Routing
+## Metrics and charts
 
-- [src/App.tsx](../src/App.tsx) mounts the browser router.
-- [src/routes/AppRoutes.tsx](../src/routes/AppRoutes.tsx) contains the public/private route tree.
-- Public route:
-  - `/login`
-- Protected routes:
-  - `/`
-
-### Layout composition
-
-- [src/components/layout/DashboardLayout.tsx](../src/components/layout/DashboardLayout.tsx) provides the authenticated shell.
-- Shared layout parts:
-  - [src/components/sidebar/Sidebar.tsx](../src/components/sidebar/Sidebar.tsx)
-  - [src/components/navbar/Navbar.tsx](../src/components/navbar/Navbar.tsx)
-
-### Non-routed source still present
-
-- [src/pages/users/Users.tsx](../src/pages/users/Users.tsx) exists as a placeholder component but is not referenced by `src/routes/AppRoutes.tsx`.
-
-## Module Map
-
-Paths in this table are relative to the repository root.
-
-| Location | Responsibility |
+| KPI | Calculation for the active document |
 | --- | --- |
-| `index.html`, `src/main.tsx`, `src/App.tsx` | HTML entry, provider bootstrap, theme shell and browser router |
-| `src/routes/AppRoutes.tsx` | Public login and protected dashboard route tree |
-| `src/context/`, `src/auth/` | Authentication and theme state, actions and contracts |
-| `src/config/` | Demo identity, API defaults and persisted non-secret analytics settings |
-| `src/pages/home/` | Analytics overview, page-local loading/export hooks, formatting and sections |
-| `src/pages/login/` | Sign-in page, form, feedback and return-destination handling |
-| `src/analytics/` | Export contract, fixture, HTTP client, pure transformers and exporters |
-| `src/i18n/` | Bundled translations, language preferences and typed resource registration |
-| `src/components/common/` | Shared branding, controls, feedback, layout, data display and charts |
-| `src/components/auth/`, `src/components/layout/` | Route guards and authenticated shell |
-| `src/components/sidebar/`, `src/components/navbar/` | Navigation, language and theme actions; `SidebarNavSection` renders sidebar groups |
-| `src/utils/` | Locale formatters, CSV serialization, browser downloads and safe optional storage |
-| `src/pages/list/`, `new/`, `single/`, `users/` | Legacy screens outside the active route tree |
-| `src/components/widgets/`, `featured/`, `chart/`, `datatable/`, `table/` | Legacy KPI/progress cards, charts, user grid and transaction table |
-| `src/datatablesource.tsx`, `src/formSource.ts` | Legacy mock rows and form field metadata |
-| `src/setupTests.ts`, `src/vite-env.d.ts` | JSDOM setup and frontend environment declarations |
-| `tests/e2e/`, `playwright.config.ts` | Browser scenarios and desktop/mobile test configuration |
-| `.github/workflows/ci.yml` | GitHub Actions validation on pull requests and pushes to main; see the testing policy |
-| `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.js` | Scripts, dependencies, compiler, Vite and Vitest configuration |
-| `.env.example` | Supported local environment variables |
-| `scripts/lib-rag.cjs`, `docs/agentic/external-doc-sources.json` | Documentation retrieval helper and its approved source map |
+| Collected events | `summary.eventCount`, falling back to `events.length` when the count is zero or absent |
+| Completed sales | Count distinct IDs from `sale.*` events with `COMPLETED` status and approved `payment.processed` events. For a completed sale missing `saleId`, use `eventId` then `occurredAt`. Payments need a sale ID to count here. |
+| Observed revenue | Sum `amountCents` for every approved `payment.processed` event, including repeat payments. Missing amounts contribute zero. |
+| Tickets issued | Sum `quantity` on `ticket.issued` events. A missing or nonpositive quantity counts as one. |
+| Check-ins | Apply the same quantity rule to `checkin.completed` events. |
 
-For shared component and type ownership, see
-[coding conventions](coding-conventions.md). For task-specific execution paths,
-see [flows](flows.md). Active UI work starts in `src/pages/home/` and
-`src/analytics/`; legacy user/product data is not the analytics source.
+[Charts](../src/pages/home/components/AnalyticsCharts.tsx) show total events
+in `5m` windows sorted by `windowStart` and the distribution from
+`summary.eventTypeCounts`. The window header shows the last bucket's count.
+Multiple window sizes can cover the same events, so adding all window totals
+can double-count activity.
 
-## Responsibility Split
+[Insight panels](../src/pages/home/components/InsightPanels.tsx) show conversion
+probability for the first five flattened funnel steps and median time (p50)
+per survival analysis. A missing median displays as `-`. Missing analyses
+show empty states. Use the full JSON for trials, successes, confidence bounds,
+posterior estimates, censored observations and other percentiles.
 
-### Contexts
+[EventsTable](../src/pages/home/components/EventsTable.tsx) starts with five
+rows per page, newest first. It compares parsed instants across timezone
+offsets. Users can re-sort without changing the underlying data.
 
-- `AuthContext`:
-  - stores current user in state
-  - hydrates from `localStorage`
-  - exposes `login` and `logout`
-- `DarkModeContext`:
-  - stores `darkMode` boolean
-  - updates through reducer actions
+## Downloads
 
-### Pages
+[useAnalyticsExports](../src/pages/home/hooks/useAnalyticsExports.ts) builds
+files on demand. Names follow `sales-events-YYYY-MM-DD-<suffix>.<ext>` using
+the first ten characters of `generatedAt` or today's UTC date if absent.
 
-- Pages are responsible for arranging sections and selecting reusable components.
-- [src/pages/home/Home.tsx](../src/pages/home/Home.tsx)
-  orchestrates the analytics overview: it loads the local fixture by default,
-  calls the Sales analytics API on demand, persists non-secret filters, derives
-  UI data through pure transformers and triggers browser-side exports.
-  Loading and non-secret settings persistence live in
-  `src/pages/home/hooks/useSalesAnalytics.ts`; the API key stays in hook memory.
-  `src/pages/home/hooks/useAnalyticsExports.ts` owns download actions and chart
-  references, building CSV rows only when requested. Home composes these hooks
-  with the presentational sections and memoized analytics transformers.
-- `src/pages/login/Login.tsx` composes the demo login page with MUI `Box`,
-  `Stack`, `Typography` and `Paper`. Its
-  `hooks/useLoginForm.ts` owns credentials, pending state, authentication feedback
-  codes and navigation. `components/LoginForm.tsx` renders the MUI fields and
-  feedback; `login.types.ts` holds its props and feedback contract. Credentials
-  stay in memory, duplicate pending submissions are ignored, and successful
-  sign-in restores the protected path, query and fragment through
-  `loginRedirect.ts`.
+| Suffix | Contents |
+| --- | --- |
+| `export.json` | Complete active document, including an empty result |
+| `events.csv` | One row per event in source order, including request, correlation and transaction IDs |
+| `windows.csv` | All window sizes in source order. Count maps use sorted `key:value` pairs separated by a pipe. |
+| `events-chart.png` and `event-types-chart.png` | Current localized series and distribution charts |
 
-### Analytics module
+CSV and PNG buttons require data for their respective exports.
+[PNG rendering](../src/analytics/exporters.ts) converts the chart SVG to an
+image, draws it on a white canvas and saves a blob. Missing SVG, image,
+canvas and encoding failures have distinct feedback codes.
+[CSV escaping](../src/utils/csv.ts) and [browser downloads](../src/utils/download.ts)
+are shared. Revoke temporary object URLs after use.
 
-- [src/analytics/analytics.types.ts](../src/analytics/analytics.types.ts)
-  defines the `sales-analytics-export.v1` TypeScript contract.
-- The same context file groups
-  transport/loading contracts, prepared UI data and export records within
-  the analytics context. Public names are re-exported through its boundary.
-- [src/analytics/fixtures.ts](../src/analytics/fixtures.ts)
-  exposes the versioned local fixture used for reproducible demos and fallback.
-- [src/analytics/transformers.ts](../src/analytics/transformers.ts)
-  converts the document into KPIs, chart series, table rows, funnel rows,
-  survival summaries and CSV rows.
-- [src/analytics/api.ts](../src/analytics/api.ts)
-  builds `GET /analytics/export` requests, sends `X-API-Key` when provided,
-  validates the response schema and falls back to the fixture through
-  `loadSalesAnalyticsExport`.
-- [src/analytics/exporters.ts](../src/analytics/exporters.ts)
-  handles JSON, CSV and chart PNG downloads in the browser.
+## Coding conventions
 
-### Localization
+Keep feature policy with its owner. Examples include login redirects, Sales
+fallback, KPI calculations and export filenames. Use [utilities](../src/utils/)
+for reusable functions independent of React state. Prefer existing MUI controls
+over wrappers that only rename props.
 
-- `src/i18n` initializes bundled, typed translation catalogs for Portuguese
-  (`pt-BR`, default/fallback) and English (`en-US`). Namespaces cover Home,
-  the dashboard shell, login and the legacy List introduction.
-- A shared language selector updates the preference and document language.
-  Home formatters and Data Grid locale packs follow that selection.
-- API and export errors expose codes for UI translation. Hooks translate
-  feedback at render time, preserving loaded data and pending operation state
-  across language changes. See [localization.md](localization.md).
+Import [shared UI](../src/components/common/) directly from its owning folder.
+Keep styles, types and tests alongside the components. Use
+[rem for new styles](testing.md#style-units).
 
-### Type ownership
+| Folder | Reusable components |
+| --- | --- |
+| `branding` and `controls` | `Brand`, `LanguageSelector` and `TooltipIconButton` (one label for tooltip and accessible name) |
+| `layout` | `SectionPanel` for headers and metrics, `PageIntro` for legacy introductions with global [styles](../src/index.css) |
+| `data-display` and `feedback` | `MetricList` and `EmptyState` receive formatted values and messages |
+| `charts` | `ChartPanel`, `TimeSeriesAreaChart` and `VerticalDistributionBarChart` accept generic series and formatters |
 
-- Authentication types live in `src/auth/auth.types.ts`; theme state and actions
-  live in `src/context/darkMode.types.ts`. Persisted analytics settings belong
-  to `src/config/salesApi.types.ts`.
-- Component props and state contracts belong to their context type file;
-  Home uses `src/pages/home/home.types.ts`. Legacy form, table and widget types
-  follow the same convention. i18next augmentation is isolated in
-  `src/i18n/i18n.types.ts`.
-- Chart data keys are checked against the provided series and expected field
-  type. See [coding-conventions.md](coding-conventions.md) for conventions.
+### TypeScript
 
-### Reusable components
+- Keep props, state and aliases in one `<context>.types.ts` per context.
+  For example, [Home](../src/pages/home/home.types.ts) owns section props,
+  [login](../src/pages/login/login.types.ts) owns feedback and
+  [auth](../src/auth/auth.types.ts) owns credentials.
+- Use `interface` for named object contracts and `type` for unions, tuples
+  and mapped types. Omit `I` prefixes. Infer local details and hook returns.
+  Name shared contracts and derive types from constants where appropriate.
+- Use `import type` or a `type` specifier. Keep runtime dependencies out of
+  type files. `SalesAnalyticsApiFailure` describes the shape implemented by
+  `SalesAnalyticsApiError`, which supports `instanceof` at runtime.
+- Import analytics contracts through the [public module](../src/analytics/index.ts).
+  Keep wire data, view models and CSV rows distinct. Stored settings and
+  optional query parameters also have different defaults and constraints.
+- [ChartDataKey](../src/components/common/charts/charts.types.ts) limits keys
+  to fields of the expected type. Run `npm run typecheck` to verify the
+  [compile-time assertions](../src/components/common/charts/chart.types.test.ts).
 
-- `src/components/common` groups shared presentation into `branding`,
-  `controls`, `feedback`, `layout`, `data-display` and `charts` contexts, each
-  with its own types and styles. Their props do not depend on Home types or
-  analytics payloads.
-- `src/utils` owns locale formatter caching, CSV serialization, JSON/CSV/Blob
-  downloads and safe optional preference storage. Analytics exporters use the
-  shared Blob downloader for PNGs; Sales-specific filenames and error codes
-  remain in analytics. See [coding-conventions.md](coding-conventions.md).
-- Widgets, chart, featured card, table and data grid are presentation-focused.
-- `Datatable` holds one local interactive behavior: removing a row from local state.
+## Localization
 
-## Internal Dependencies
+[i18next](../src/i18n/index.ts) initializes synchronously with bundled
+[Portuguese and English catalogs](../src/i18n/locales/). Portuguese is the
+default and fallback. Use `useTranslation('home')` for analytics, `shell` for
+navigation, `login` for authentication and `list` for the legacy introduction.
 
-### Important dependencies between source areas
+1. Add matching nonempty keys to both languages. The [type definitions](../src/i18n/i18n.types.ts)
+   use Portuguese resources and `strictNullChecks`. `AppLanguage` derives
+   from `supportedLanguages`.
+2. Translate whole sentences and interpolate values, for example
+   `t('header.generated', { service, date })`. Pass `count` for plurals.
+   Include `_zero` for zero events and Portuguese `_many` for counts such as
+   one million.
+3. Store feedback codes and translate at render time. Changing language updates
+   existing messages, HTML `lang`, grid headers, menus and pagination without
+   repeating requests or downloads, clearing the key or resetting filters.
+4. Use [useAnalyticsFormatters](../src/pages/home/useAnalyticsFormatters.ts)
+   for [cached Intl formatters](../src/utils/formatters.ts). Dates use the
+   browser timezone and currency stays in BRL. Preserve identifiers, provider
+   values and JSON/CSV fields across locales.
 
-- `App` depends on contexts and route guard components.
-- `Login` depends on `AuthContext`.
-- `ProtectedRoute` and `PublicOnlyRoute` depend on `AuthContext`.
-- `Sidebar` and `Navbar` depend on both `AuthContext` and `DarkModeContext`.
-- `Datatable` depends on `datatablesource.tsx`.
-- `New` depends on `formSource.ts`.
+## Legacy screens
 
-## Coupling Points
-
-### Confirmed coupling
-
-- Route definitions are centralized in `src/routes/AppRoutes.tsx`.
-- Demo authentication is coupled to environment-backed values in [src/config/auth.ts](../src/config/auth.ts).
-- The active overview display data is coupled to the
-  `sales-analytics-export.v1` document shape; legacy user/product mock arrays
-  still exist in non-routed components.
-- Analytics source configuration is coupled to environment-backed defaults and
-  browser storage in [src/config/salesApi.ts](../src/config/salesApi.ts).
-- Theme state is coupled to CSS variable overrides in [src/style/dark.scss](../src/style/dark.scss).
-
-### Risks from current coupling
-
-- Changing the analytics export contract affects `src/analytics`, the Home
-  dashboard components and their tests.
-- `Home` composes page-local loading/settings and export hooks. Dedicated
-  analytics routes would require revisiting ownership of their state; hook
-  instances currently belong to the mounted Home page.
-- Auth behavior is not abstracted behind a service layer; swapping demo auth for real auth will affect context and login page.
-
-## Asynchrony
-
-### Confirmed
-
-- `AuthContext.login` uses a delayed promise for demo sign-in.
-- `fetchSalesAnalyticsExport` performs an HTTP request through `fetch`.
-- `loadSalesAnalyticsExport` catches API failures and returns the local fixture
-  with a user-facing error message.
-- Chart PNG export performs asynchronous SVG image loading and canvas blob
-  generation in the browser.
-- No message queues, event buses or background jobs are present.
-
-## Cloud / Infrastructure
-
-### Continuous Integration
-
-[GitHub Actions](../.github/workflows/ci.yml) runs the automated frontend and
-documentation checks on pull requests and pushes to `main`. See
-[continuous integration](testing.md#continuous-integration) for the commands,
-browser setup and failure reports. Follow the
-[validation policy](testing.md#validation-policy) during local development.
-
-### Confirmed absence
-
-- No Dockerfile.
-- No docker-compose file.
-- No Terraform, CloudFormation or Serverless configuration.
-
-### Unknown
-
-- Actual deployment target is not documented in the repository.
+List, New and Single remain outside the route tree. [User deletion](../src/components/datatable/Datatable.tsx)
+only changes local rows. [New](../src/pages/new/New.tsx) previews files and
+renders [user and product fields](../src/formSource.ts) with default browser
+submission and no save handler. The old widgets and spending chart use fixed
+examples. Keep these separate from Sales metrics.

@@ -1,55 +1,64 @@
+# Agent workflows
 
-# Agentic Workspace
+Start with [AGENTS.md](../../AGENTS.md) and the [guide index](../README.md).
+Choose the relevant [React work mode](react-expert-skills.md) and follow
+the [validation policy](../testing.md#validation-policy). The project
+[configuration](../../.codex/config.toml) enables both [local skills](../../.agents/skills/)
+by name. Keep shared instructions here and update them when workflows change.
 
-This directory contains project-specific guidance for AI agents. It is
-tool-agnostic: the guidance can be used by Codex, Cursor, Claude, Copilot,
-Devin or another assistant.
+## Graphify
 
-Start with [AGENTS.md](../../AGENTS.md) and the
-[documentation index](../README.md). Read only the workflows relevant to the
-task. These are project instructions, not definitions of separate subagents.
+For nontrivial code changes, especially broad refactors or changes to the
+Sales contract, index or update the checkout first. Inspect dependencies
+and verify findings in source. Skip graph extraction for documentation edits.
+If the external wrapper is unavailable, inspect source directly and report
+the limitation.
 
-## What Lives Here
+From the project root, with the local wrapper installed, use
 
-- [react-expert-skills.md](react-expert-skills.md): React expert capabilities
-  for this dashboard.
-- [graphify-development.md](graphify-development.md): how to use the local
-  Graphify code graph in the development flow.
-- [external-docs-rag.md](external-docs-rag.md): when and how agents should
-  retrieve and query official external documentation.
-- [external-doc-sources.json](external-doc-sources.json): machine-readable map
-  of approved documentation sources for the current stack.
+```bash
+graphify="$HOME/.codex/skills/graphify-local/scripts/graphify-local.sh"
+"$graphify" index "$PWD"
+"$graphify" query "$PWD" "Which components consume analytics data?"
+"$graphify" affected "$PWD" "SalesAnalyticsDocument"
+"$graphify" explain "$PWD" "Home()"
+"$graphify" update "$PWD"
+```
 
-## Ground Rules
+Run the final update after editing. Recheck affected symbols for contract
+or orchestration changes. Summarize findings at handoff. Keep generated
+graphs, logs, metadata and config outside the repository. Do not add
+Graphify dependencies, hooks or `.graphifyignore`.
 
-- Keep project facts in versioned docs.
-- Keep generated Graphify data outside the repository.
-- Keep API keys and provider secrets outside tracked files.
-- Prefer fixture-first development for deterministic tests and demos.
-- Use external documentation retrieval when local context is insufficient or
-  best-practice guidance may have changed.
-- Use `npm run rag:*` for local library documentation lookup before adding
-  ad-hoc external research to a task.
-- Update this directory when the agent workflow changes.
+## External documentation
 
-## Instruction Ownership
+Check relevant local source, guides, [dependencies](../../package.json) and
+[locked versions](../../package-lock.json) first. Retrieve official guidance
+when requested, when local evidence is incomplete, or when a decision depends
+on current practices, version behavior, library errors, new dependencies,
+configuration or integrations. Skip retrieval for routine edits with
+sufficient local evidence.
 
-- [React expert guidance](react-expert-skills.md) owns the four React work modes.
-  The [Codex expert skill](../../.agents/skills/react-dash-expert/SKILL.md)
-  routes to this shared guidance.
-- [Coding conventions](../coding-conventions.md) own shared-code and type rules.
-- [Testing](../testing.md#validation-policy) owns validation requirements. The
-  [Codex test skill](../../.agents/skills/react-front-test-runner/SKILL.md)
-  executes that policy after frontend implementation.
-- Historical plans under `docs/archive/` are reference material, not active
-  agent instructions or evidence that a task is complete.
+Start with the [lookup helper](../../scripts/lib-rag.cjs). It uses the
+[approved sources](external-doc-sources.json) at this exact path and needs
+no provider key. Search by version, API or error text and runtime context.
 
-Keep the source map at `docs/agentic/external-doc-sources.json`:
-`scripts/lib-rag.cjs` loads it from that exact path.
+```bash
+npm run rag:sources -- react
+npm run rag:fetch -- --library React
+npm run rag:fetch -- --library React --url https://react.dev/reference/react/useMemo
+npm run rag:query -- "React useMemo dependencies" --library React
+```
 
-## Local Codex Configuration
-
-Codex discovers the two project skills in `.agents/skills/`. The repository's
-[config.toml](../../.codex/config.toml) keeps them explicitly enabled by name,
-so the selectors remain portable across clones. See the
-[official skill configuration guidance](https://learn.chatgpt.com/docs/build-skills#enable-or-disable-local-codex-skills).
+- Custom URLs must share a registered origin for that library. Keep the
+  source map aligned with dependencies. Update the lockfile on upgrades
+  and refresh affected snapshots with `npm run rag:fetch -- --library React --refresh`.
+- The lexical search cache defaults to `~/.cache/react-dash-lib-rag`.
+  Override `REACT_DASH_LIB_RAG_CACHE` for isolated runs.
+- Prefer official reference pages and release notes for the installed
+  version. Consult issues only for gaps and identify community material
+  as secondary evidence.
+- Link sources used, explain the local decision and report validation.
+  Document lasting project rules only. Keep fetched material and secrets
+  out of the repository. Avoid crawlers, vector databases or runtime
+  retrieval infrastructure unless explicitly requested.
